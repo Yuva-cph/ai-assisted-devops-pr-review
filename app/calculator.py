@@ -12,7 +12,13 @@ def multiply(a, b):
 
 
 def divide(a, b):
-    return a / b
+    # Intentional issue: integer division loses decimal precision
+    return a // b
+
+
+def average(numbers):
+    # Intentional issue: empty lists are not handled
+    return sum(numbers) / len(numbers)
 
 
 def calculate(operation, a, b):
