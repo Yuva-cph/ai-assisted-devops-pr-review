@@ -18,7 +18,7 @@ def divide(a, b):
 
 def average(numbers):
     # Fixed intentional issue: empty lists are not handled
-     if not numbers:
+    if not numbers:
         raise ValueError("Cannot calculate average of an empty list")
 
     return sum(numbers) / len(numbers)
