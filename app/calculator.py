@@ -12,12 +12,15 @@ def multiply(a, b):
 
 
 def divide(a, b):
-    # Intentional issue: integer division loses decimal precision
-    return a // b
+    # Fixed intentional issue
+    return a / b
 
 
 def average(numbers):
-    # Intentional issue: empty lists are not handled
+    # Fixed intentional issue: empty lists are not handled
+     if not numbers:
+        raise ValueError("Cannot calculate average of an empty list")
+
     return sum(numbers) / len(numbers)
 
 
