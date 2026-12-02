@@ -28,3 +28,13 @@ def test_division_by_zero():
 def test_invalid_operation():
     with pytest.raises(ValueError):
         calculate("power", 2, 3)
+
+# Regression test 1: Division must preserve decimal precision
+def test_division_preserves_decimal_precision():
+    assert calculate("divide", 10, 4) == 2.5
+
+
+# Regression test 2: Average must handle empty input
+def test_average_empty_list():
+    with pytest.raises(ValueError):
+        average([])
