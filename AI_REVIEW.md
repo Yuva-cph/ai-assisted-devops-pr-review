@@ -80,13 +80,45 @@ The existing CI pipeline passed, but the current tests do not cover all the prob
 - [ ] Added regression tests.
 - [ ] Applied and verified fixes.
 
-## 6. Limitations
+## 6. Regression Testing and Defect Resolution
+
+Following the AI-assisted code review, two defects were selected for regression testing.
+
+### Defects identified
+
+1. **Division precision:** The division function used integer division (`//`), resulting in incorrect decimal results.
+2. **Empty average input:** The average function did not handle empty lists, resulting in a ZeroDivisionError.
+
+### Regression testing
+
+Two regression tests were added to the existing test suite:
+
+- `test_division_preserves_decimal_precision`
+- `test_average_empty_list`
+
+The initial GitHub Actions execution confirmed both defects.
+
+### Corrective actions
+
+- Replaced integer division with standard division.
+- Added empty-list validation to the average function, raising ValueError.
+
+### Final verification
+
+The implementation changes were pushed to the feature branch.
+
+GitHub Actions subsequently completed successfully, confirming that the test suite passed.
+
+### Conclusion
+
+This demonstration illustrates how AI-assisted code review, developer-reviewed regression tests, corrective implementation changes, and automated CI validation can work together in an end-to-end DevOps workflow.
+## 7. Limitations
 
 This review was initiated manually using GitHub Copilot Chat. The AI review is not automatically triggered by GitHub Actions.
 
 The findings are recommendations and must be verified by a developer before implementation.
 
-## 7. Conclusion
+## 8. Conclusion
 
 This exercise demonstrates how AI-assisted code review can complement automated CI testing.
 
