@@ -12,7 +12,16 @@ def multiply(a, b):
 
 
 def divide(a, b):
+    # Fixed intentional issue
     return a / b
+
+
+def average(numbers):
+    # Fixed intentional issue: empty lists are not handled
+    if not numbers:
+        raise ValueError("Cannot calculate average of an empty list")
+
+    return sum(numbers) / len(numbers)
 
 
 def calculate(operation, a, b):
