@@ -1,7 +1,7 @@
 
 import pytest
 
-from app.calculator import calculate
+from app.calculator import calculate, average
 
 
 def test_addition():
