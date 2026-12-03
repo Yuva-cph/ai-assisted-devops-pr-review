@@ -13,6 +13,9 @@ def multiply(a, b):
 
 def divide(a, b):
     # Fixed intentional issue
+    if b == 0:
+        raise ZeroDivisionError("Cannot divide by zero")
+
     return a / b
 
 

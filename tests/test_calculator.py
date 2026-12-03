@@ -20,9 +20,12 @@ def test_division():
     assert calculate("divide", 10, 5) == 2
 
 
-def test_division_by_zero():
-    with pytest.raises(ZeroDivisionError):
-        calculate("divide", 10, 0)
+@pytest.mark.parametrize("divisor", [0, 0.0, -0.0])
+def test_division_by_zero(divisor):
+    with pytest.raises(ZeroDivisionError) as exc_info:
+        calculate("divide", 10, divisor)
+
+    assert str(exc_info.value) == "Cannot divide by zero"
 
 
 def test_invalid_operation():
@@ -30,8 +33,17 @@ def test_invalid_operation():
         calculate("power", 2, 3)
 
 # Regression test 1: Division must preserve decimal precision
-def test_division_preserves_decimal_precision():
-    assert calculate("divide", 10, 4) == 2.5
+@pytest.mark.parametrize(
+    ("dividend", "divisor", "expected"),
+    [
+        (10, 4, 2.5),
+        (-10, 4, -2.5),
+        (10, -4, -2.5),
+        (-10, -4, 2.5),
+    ],
+)
+def test_division_preserves_decimal_precision(dividend, divisor, expected):
+    assert calculate("divide", dividend, divisor) == pytest.approx(expected)
 
 
 # Regression test 2: Average must handle empty input
