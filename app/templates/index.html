@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Calculator</title>
+  </head>
+  <body>
+    <h1>Calculator</h1>
+
+    <form method="post" action="{{ url_for('calculate_route') }}">
+      <label for="operation">Operation</label>
+      <select id="operation" name="operation">
+        <option value="add">Add</option>
+        <option value="subtract">Subtract</option>
+        <option value="multiply">Multiply</option>
+        <option value="divide">Divide</option>
+      </select>
+      <label for="a">First number</label>
+      <input id="a" name="a" type="number" step="any" required value="{{ request.form.get('a', '') }}">
+      <label for="b">Second number</label>
+      <input id="b" name="b" type="number" step="any" required value="{{ request.form.get('b', '') }}">
+      <button type="submit">Calculate</button>
+    </form>
+
+    <form method="post" action="{{ url_for('average_route') }}">
+      <label for="numbers">Numbers for average (comma-separated)</label>
+      <input id="numbers" name="numbers" type="text" value="{{ request.form.get('numbers', '') }}">
+      <button type="submit">Calculate average</button>
+    </form>
+
+    {% if result is not none %}
+      <p id="result" role="status">Result: {{ result }}</p>
+    {% endif %}
+    {% if error %}
+      <p id="error" role="alert">{{ error }}</p>
+    {% endif %}
+  </body>
+</html>
