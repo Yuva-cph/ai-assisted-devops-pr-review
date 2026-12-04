@@ -51,6 +51,25 @@ def test_calculate_route_handles_negative_fractional_values(client, a, b, expect
     assert f"Result: {expected}".encode() in response.data
 
 
+@pytest.mark.parametrize(
+    ("operation", "a", "b", "expected"),
+    [
+        ("add", "-1.5", "2.25", "0.75"),
+        ("subtract", "-1.5", "2.25", "-3.75"),
+        ("multiply", "-1.5", "2.25", "-3.375"),
+    ],
+)
+def test_calculate_route_handles_negative_fractional_values_for_other_operations(
+    client, operation, a, b, expected
+):
+    response = client.post(
+        "/calculate", data={"operation": operation, "a": a, "b": b}
+    )
+
+    assert response.status_code == 200
+    assert f"Result: {expected}".encode() in response.data
+
+
 @pytest.mark.parametrize("divisor", ["0", "0.0", "-0.0"])
 def test_calculate_route_displays_division_by_zero_error(client, divisor):
     response = client.post(
