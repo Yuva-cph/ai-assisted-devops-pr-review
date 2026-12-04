@@ -1,6 +1,6 @@
 import math
 
-from flask import Flask, render_template, request
+from flask import Flask, jsonify, render_template, request
 
 from app.calculator import average, calculate
 
@@ -25,6 +25,11 @@ def _render_page(result=None, error=None):
 @app.get("/")
 def index():
     return _render_page()
+
+
+@app.get("/healthz")
+def healthz():
+    return jsonify(status="ok")
 
 
 @app.post("/calculate")

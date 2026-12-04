@@ -17,6 +17,13 @@ def test_home_page_shows_calculator_and_average_forms(client):
     assert b"/average" in response.data
 
 
+def test_healthz_returns_ok(client):
+    response = client.get("/healthz")
+
+    assert response.status_code == 200
+    assert response.json == {"status": "ok"}
+
+
 @pytest.mark.parametrize(
     ("operation", "a", "b", "expected"),
     [
