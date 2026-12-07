@@ -1,0 +1,60 @@
+name: Build Deployable Artifact
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate package inputs
+        shell: bash
+        run: |
+          required_files=(
+            "app/web.py"
+            "app/calculator.py"
+            "app/templates/index.html"
+            "requirements.txt"
+            "DEPLOYMENT.md"
+          )
+
+          for file in "${required_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Required package input is missing or empty: $file"
+              exit 1
+            fi
+          done
+
+      - name: Create ZIP archive
+        shell: bash
+        run: |
+          archive="calculator-${GITHUB_SHA}.zip"
+          stage="$(mktemp -d)"
+          mkdir -p "$stage/app"
+          cp app/web.py app/calculator.py "$stage/app/"
+          cp -R app/templates "$stage/app/templates"
+          cp DEPLOYMENT.md "$stage/README.md"
+          cp requirements.txt "$stage/"
+          (
+            cd "$stage"
+            zip -r "$GITHUB_WORKSPACE/$archive" app README.md requirements.txt
+          )
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: calculator-${{ github.sha }}
+          path: calculator-${{ github.sha }}.zip
+          if-no-files-found: error
+          compression-level: 0
