@@ -38,8 +38,16 @@ function Invoke-ControlScript {
     $quotedPath = "'" + $scriptPath.Replace("'", "''") + "'"
     $quotedArguments = @($Arguments | ForEach-Object { "'" + $_.Replace("'", "''") + "'" })
     $command = "& $quotedPath $($quotedArguments -join ' ')"
-    $output = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command $command 2>&1
-    $exitCode = $LASTEXITCODE
+    $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encodedCommand 2>&1
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
 
     [pscustomobject]@{
         ExitCode = $exitCode
