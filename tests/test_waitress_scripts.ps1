@@ -46,14 +46,51 @@ function Invoke-ControlScript {
     })
     $command = "& $quotedPath $($quotedArguments -join ' ')"
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
-    $previousErrorActionPreference = $ErrorActionPreference
+    $stdoutFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.stdout.log')
+    $stderrFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.stderr.log')
+    $process = $null
     try {
-        $ErrorActionPreference = 'Continue'
-        $output = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $encodedCommand 2>&1
-        $exitCode = $LASTEXITCODE
+        $process = Start-Process `
+            -FilePath 'powershell.exe' `
+            -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
+            -RedirectStandardOutput $stdoutFile `
+            -RedirectStandardError $stderrFile `
+            -PassThru
+
+        if (-not $process.WaitForExit(90000)) {
+            if (-not $process.HasExited) {
+                $process.Kill()
+            }
+            $null = $process.WaitForExit(5000)
+            if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
+                $script:serverStarted = $true
+            }
+            $exitCode = 124
+            $output = "Control script exceeded the 90-second test limit."
+        }
+        else {
+            $exitCode = $process.ExitCode
+            $stdout = if (Test-Path -LiteralPath $stdoutFile -PathType Leaf) {
+                [System.IO.File]::ReadAllText($stdoutFile)
+            }
+            else {
+                ''
+            }
+            $stderr = if (Test-Path -LiteralPath $stderrFile -PathType Leaf) {
+                [System.IO.File]::ReadAllText($stderrFile)
+            }
+            else {
+                ''
+            }
+            $output = @($stdout, $stderr | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
+        }
     }
     finally {
-        $ErrorActionPreference = $previousErrorActionPreference
+        foreach ($logFile in @($stdoutFile, $stderrFile)) {
+            if (Test-Path -LiteralPath $logFile -PathType Leaf) {
+                Remove-Item -LiteralPath $logFile -Force
+            }
+        }
     }
 
     [pscustomobject]@{
