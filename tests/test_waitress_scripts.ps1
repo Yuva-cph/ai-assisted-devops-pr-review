@@ -7,7 +7,6 @@ $metadataFile = Join-Path $projectRoot 'logs\waitress-instance.json'
 $serverStarted = $false
 $ownsMetadata = $false
 $busyListener = $null
-$controlLogFiles = @()
 
 function Assert-Scenario {
     param(
@@ -45,45 +44,61 @@ function Invoke-ControlScript {
             "'" + $_.Replace("'", "''") + "'"
         }
     })
-    $command = "& $quotedPath $($quotedArguments -join ' ')"
+    $outputFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.log')
+    $quotedOutputFile = "'" + $outputFile.Replace("'", "''") + "'"
+    $command = @"
+`$writer = [System.IO.StreamWriter]::new($quotedOutputFile, `$false, [System.Text.Encoding]::UTF8)
+`$writer.AutoFlush = `$true
+[Console]::SetOut(`$writer)
+[Console]::SetError(`$writer)
+try {
+    & $quotedPath $($quotedArguments -join ' ')
+}
+finally {
+    `$writer.Dispose()
+}
+exit `$LASTEXITCODE
+"@
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
-    $stdoutFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.stdout.log')
-    $stderrFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.stderr.log')
-    $script:controlLogFiles += @($stdoutFile, $stderrFile)
     $process = $null
-    $process = Start-Process `
-        -FilePath 'powershell.exe' `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
-        -RedirectStandardOutput $stdoutFile `
-        -RedirectStandardError $stderrFile `
-        -PassThru
+    try {
+        $process = Start-Process `
+            -FilePath 'powershell.exe' `
+            -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
+            -RedirectStandardOutput 'NUL' `
+            -RedirectStandardError 'NUL' `
+            -PassThru
 
-    if (-not $process.WaitForExit(90000)) {
-        if (-not $process.HasExited) {
-            $process.Kill()
+        if (-not $process.WaitForExit(90000)) {
+            if (-not $process.HasExited) {
+                $process.Kill()
+            }
+            $null = $process.WaitForExit(5000)
+            if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
+                $script:serverStarted = $true
+            }
+            $exitCode = 124
+            $output = "Control script exceeded the 90-second test limit."
         }
-        $null = $process.WaitForExit(5000)
-        if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
-            $script:serverStarted = $true
+        else {
+            $exitCode = $process.ExitCode
+            $output = if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
+                [System.IO.File]::ReadAllText($outputFile)
+            }
+            else {
+                ''
+            }
         }
-        $exitCode = 124
-        $output = "Control script exceeded the 90-second test limit."
     }
-    else {
-        $exitCode = $process.ExitCode
-        $stdout = if (Test-Path -LiteralPath $stdoutFile -PathType Leaf) {
-            [System.IO.File]::ReadAllText($stdoutFile)
+    finally {
+        if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
+            try {
+                Remove-Item -LiteralPath $outputFile -Force
+            }
+            catch {
+                Write-Warning "Could not clean up temporary control-script output '$outputFile': $($_.Exception.Message)"
+            }
         }
-        else {
-            ''
-        }
-        $stderr = if (Test-Path -LiteralPath $stderrFile -PathType Leaf) {
-            [System.IO.File]::ReadAllText($stderrFile)
-        }
-        else {
-            ''
-        }
-        $output = @($stdout, $stderr | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
     }
 
     [pscustomobject]@{
@@ -333,19 +348,5 @@ finally {
     }
     if ($ownsMetadata -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
         Remove-Item -LiteralPath $metadataFile -Force
-    }
-    foreach ($logFile in $controlLogFiles) {
-        if (Test-Path -LiteralPath $logFile -PathType Leaf) {
-            try {
-                $capturedOutput = [System.IO.File]::ReadAllText($logFile)
-                if (-not [string]::IsNullOrWhiteSpace($capturedOutput)) {
-                    Write-Output "Captured control-script output from '$logFile':`n$capturedOutput"
-                }
-                Remove-Item -LiteralPath $logFile -Force
-            }
-            catch {
-                Write-Warning "Could not clean up temporary control-script output '$logFile': $($_.Exception.Message)"
-            }
-        }
     }
 }
