@@ -66,7 +66,7 @@ exit `$LASTEXITCODE
             -FilePath 'powershell.exe' `
             -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
             -RedirectStandardOutput 'NUL' `
-            -RedirectStandardError 'NUL' `
+            -RedirectStandardError '\\.\NUL' `
             -PassThru
 
         if (-not $process.WaitForExit(90000)) {
