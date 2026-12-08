@@ -6,7 +6,7 @@ from the directory containing this file, `app`, and `requirements.txt`.
 ## Requirements
 
 - Windows with Python 3.11 and the Python launcher (`py`)
-- PowerShell
+- Windows PowerShell 5.1 or PowerShell 7
 
 ## Install runtime dependencies
 
@@ -17,22 +17,38 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Start the application
+## Start and manage the application
 
-Start Waitress bound to the local machine:
-
-```powershell
-.\.venv\Scripts\waitress-serve.exe --listen=127.0.0.1:8000 app.web:app
-```
-
-Open <http://127.0.0.1:8000/> in a browser. Stop the foreground server with
-`Ctrl+C`.
-
-To check that the application is responding, open another PowerShell window
-and run:
+Start the application from the extracted directory:
 
 ```powershell
-(Invoke-RestMethod -Uri http://127.0.0.1:8000/healthz).status
+.\scripts\start.ps1
 ```
 
-The expected response is `ok`.
+The script waits for `/healthz` before reporting readiness. The default address
+is `127.0.0.1:8000`. To change the bind address or port without editing scripts:
+
+```powershell
+.\scripts\start.ps1 -BindAddress 127.0.0.1 -Port 8081
+```
+
+Use the status command to check the tracked process and health endpoint:
+
+```powershell
+.\scripts\status.ps1
+```
+
+Only one managed Waitress instance is supported per extracted directory.
+
+Open <http://127.0.0.1:8000/> in a browser when using the defaults. Stop only
+the verified instance started for this extracted directory:
+
+```powershell
+.\scripts\stop.ps1
+```
+
+Logs and process metadata are stored under the local `logs/` directory. If a
+script reports stale or invalid metadata, it will not stop or replace a process
+automatically. Verify the recorded PID is no longer this application before
+removing `logs/waitress-instance.json`. The default loopback binding is for
+local use; a non-loopback address can expose the app to the network.

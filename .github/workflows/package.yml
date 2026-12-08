@@ -27,6 +27,10 @@ jobs:
             "app/templates/index.html"
             "requirements.txt"
             "DEPLOYMENT.md"
+            "scripts/Waitress.Common.ps1"
+            "scripts/start.ps1"
+            "scripts/stop.ps1"
+            "scripts/status.ps1"
           )
 
           for file in "${required_files[@]}"; do
@@ -46,9 +50,10 @@ jobs:
           cp -R app/templates "$stage/app/templates"
           cp DEPLOYMENT.md "$stage/README.md"
           cp requirements.txt "$stage/"
+          cp -R scripts "$stage/scripts"
           (
             cd "$stage"
-            zip -r "$GITHUB_WORKSPACE/$archive" app README.md requirements.txt
+            zip -r "$GITHUB_WORKSPACE/$archive" app scripts README.md requirements.txt
           )
 
       - name: Upload artifact
