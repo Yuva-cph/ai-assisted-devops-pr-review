@@ -94,6 +94,7 @@ $port = Get-FreePort
 $startArguments = @('-BindAddress', '127.0.0.1', '-Port', [string]$port)
 
 try {
+    Write-Output 'Running start/readiness, duplicate-start, status, and stop scenarios.'
     $start = Invoke-ControlScript -Name 'start.ps1' -Arguments $startArguments
     Assert-Scenario ($start.ExitCode -eq 0) "Start failed: $($start.Output)"
     $serverStarted = $true
@@ -116,6 +117,7 @@ try {
     Assert-Scenario ($stoppedStatus.ExitCode -eq 0) "Stopped status check failed: $($stoppedStatus.Output)"
     Assert-Scenario ($stoppedStatus.Output -match 'is stopped') "Status did not report the stopped state: $($stoppedStatus.Output)"
 
+    Write-Output 'Running custom bind-address scenario.'
     $customHostPort = Get-FreePort
     $customHostStart = Invoke-ControlScript -Name 'start.ps1' -Arguments @(
         '-BindAddress', 'localhost', '-Port', [string]$customHostPort
@@ -131,6 +133,7 @@ try {
     Assert-Scenario (-not (Test-Path -LiteralPath $metadataFile -PathType Leaf)) 'Stop did not remove custom bind address metadata.'
     $serverStarted = $false
 
+    Write-Output 'Running health-timeout and failed-start cleanup scenario.'
     $timeoutFixtureRoot = Join-Path $env:TEMP ('issue10-health-timeout-' + [guid]::NewGuid().ToString('N'))
     $timeoutFixtureScripts = Join-Path $timeoutFixtureRoot 'scripts'
     $timeoutFixtureApp = Join-Path $timeoutFixtureRoot 'app'
@@ -222,6 +225,7 @@ def healthz():
         }
     }
 
+    Write-Output 'Running port-conflict scenario.'
     $busyPort = Get-FreePort
     $busyListener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $busyPort)
     $busyListener.Server.ExclusiveAddressUse = $true
@@ -234,6 +238,7 @@ def healthz():
     $busyListener.Stop()
     $busyListener = $null
 
+    Write-Output 'Running stale and invalid metadata scenarios.'
     $executable = Join-Path $projectRoot '.venv\Scripts\waitress-serve.exe'
     $staleMetadata = [pscustomobject]@{
         Version = 1
@@ -266,6 +271,7 @@ def healthz():
     Remove-Item -LiteralPath $metadataFile -Force
     $ownsMetadata = $false
 
+    Write-Output 'Running unrelated-process protection scenario.'
     $testProcess = Get-Process -Id $PID
     $unrelatedMetadata = [pscustomobject]@{
         Version = 1
