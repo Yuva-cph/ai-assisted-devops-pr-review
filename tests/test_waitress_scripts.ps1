@@ -57,6 +57,7 @@ try {
 finally {
     `$writer.Flush()
 }
+exit 0
 "@
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
     $process = $null
