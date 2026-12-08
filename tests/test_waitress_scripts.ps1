@@ -57,7 +57,6 @@ try {
 finally {
     `$writer.Dispose()
 }
-exit `$LASTEXITCODE
 "@
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
     $process = $null
