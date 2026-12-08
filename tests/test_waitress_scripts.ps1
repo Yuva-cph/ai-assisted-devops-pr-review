@@ -36,7 +36,14 @@ function Invoke-ControlScript {
         $ScriptPathOverride
     }
     $quotedPath = "'" + $scriptPath.Replace("'", "''") + "'"
-    $quotedArguments = @($Arguments | ForEach-Object { "'" + $_.Replace("'", "''") + "'" })
+    $quotedArguments = @($Arguments | ForEach-Object {
+        if ($_ -match '^-[A-Za-z][A-Za-z0-9]*$') {
+            $_
+        }
+        else {
+            "'" + $_.Replace("'", "''") + "'"
+        }
+    })
     $command = "& $quotedPath $($quotedArguments -join ' ')"
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
     $previousErrorActionPreference = $ErrorActionPreference
