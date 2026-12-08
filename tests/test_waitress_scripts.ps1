@@ -21,6 +21,44 @@ function Assert-Scenario {
     }
 }
 
+function ConvertTo-WindowsCommandLineArgument {
+    param(
+        [AllowEmptyString()]
+        [string]$Argument
+    )
+
+    $builder = [System.Text.StringBuilder]::new()
+    [void]$builder.Append('"')
+    $backslashCount = 0
+
+    foreach ($character in $Argument.ToCharArray()) {
+        if ($character -eq [char]'\') {
+            $backslashCount++
+            continue
+        }
+
+        if ($character -eq [char]'"') {
+            for ($index = 0; $index -lt (2 * $backslashCount) + 1; $index++) {
+                [void]$builder.Append('\')
+            }
+            [void]$builder.Append('"')
+        }
+        else {
+            for ($index = 0; $index -lt $backslashCount; $index++) {
+                [void]$builder.Append('\')
+            }
+            [void]$builder.Append($character)
+        }
+        $backslashCount = 0
+    }
+
+    for ($index = 0; $index -lt 2 * $backslashCount; $index++) {
+        [void]$builder.Append('\')
+    }
+    [void]$builder.Append('"')
+    $builder.ToString()
+}
+
 function Invoke-ControlScript {
     param(
         [Parameter(Mandatory)]
@@ -35,27 +73,30 @@ function Invoke-ControlScript {
     else {
         $ScriptPathOverride
     }
-    $quotedPath = "'" + $scriptPath.Replace("'", "''") + "'"
-    $quotedArguments = @($Arguments | ForEach-Object {
-        if ($_ -match '^-[A-Za-z][A-Za-z0-9]*$') {
-            $_
-        }
-        else {
-            "'" + $_.Replace("'", "''") + "'"
-        }
-    })
-    $outputFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.log')
-    $quotedOutputFile = "'" + $outputFile.Replace("'", "''") + "'"
-    $command = "`$ProgressPreference = 'SilentlyContinue'; & $quotedPath $($quotedArguments -join ' ') *> $quotedOutputFile; exit 0"
-    $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
-    $process = Start-Process `
-        -FilePath 'powershell.exe' `
-        -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
-        -RedirectStandardOutput 'NUL' `
-        -RedirectStandardError '\\.\NUL' `
-        -PassThru
-
+    $processArguments = @(
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        $scriptPath
+    ) + $Arguments
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = 'powershell.exe'
+    $startInfo.Arguments = (@($processArguments | ForEach-Object {
+        ConvertTo-WindowsCommandLineArgument -Argument ([string]$_)
+    }) -join ' ')
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
     try {
+        $null = $process.Start()
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+
         if (-not $process.WaitForExit(90000)) {
             if (-not $process.HasExited) {
                 $process.Kill()
@@ -68,19 +109,29 @@ function Invoke-ControlScript {
             $output = "Control script exceeded the 90-second test limit."
         }
         else {
+            $process.WaitForExit()
             $exitCode = $process.ExitCode
-            $output = if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
-                [System.IO.File]::ReadAllText($outputFile)
+        }
+
+        $outputParts = @()
+        if ($stdoutTask.IsCompleted) {
+            $outputParts += $stdoutTask.GetAwaiter().GetResult()
+        }
+        if ($stderrTask.IsCompleted) {
+            $outputParts += $stderrTask.GetAwaiter().GetResult()
+        }
+        if ($outputParts.Count -gt 0) {
+            $capturedOutput = @($outputParts | Where-Object { -not [string]::IsNullOrEmpty($_) }) -join [Environment]::NewLine
+            if ($exitCode -eq 124) {
+                $output += [Environment]::NewLine + $capturedOutput
             }
             else {
-                ''
+                $output = $capturedOutput
             }
         }
     }
     finally {
-        if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
-            Remove-Item -LiteralPath $outputFile -Force
-        }
+        $process.Dispose()
     }
     if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
         $script:serverStarted = $true
