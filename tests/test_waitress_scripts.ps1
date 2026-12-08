@@ -336,7 +336,16 @@ finally {
     }
     foreach ($logFile in $controlLogFiles) {
         if (Test-Path -LiteralPath $logFile -PathType Leaf) {
-            Remove-Item -LiteralPath $logFile -Force
+            try {
+                $capturedOutput = [System.IO.File]::ReadAllText($logFile)
+                if (-not [string]::IsNullOrWhiteSpace($capturedOutput)) {
+                    Write-Output "Captured control-script output from '$logFile':`n$capturedOutput"
+                }
+                Remove-Item -LiteralPath $logFile -Force
+            }
+            catch {
+                Write-Warning "Could not clean up temporary control-script output '$logFile': $($_.Exception.Message)"
+            }
         }
     }
 }
