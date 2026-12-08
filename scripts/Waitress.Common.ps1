@@ -223,7 +223,11 @@ function Get-WaitressProcessStatus {
     try {
         $null = $process.Handle
         $processStartTime = $process.StartTime.ToUniversalTime()
-        $nativeProcess = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $processId" -ErrorAction Stop
+        $nativeProcess = Get-CimInstance `
+            -ClassName Win32_Process `
+            -Filter "ProcessId = $processId" `
+            -OperationTimeoutSec 5 `
+            -ErrorAction Stop
     }
     catch {
         return [pscustomobject]@{

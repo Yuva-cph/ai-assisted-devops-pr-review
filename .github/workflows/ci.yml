@@ -37,6 +37,7 @@ jobs:
   waitress-scripts:
     name: Verify Windows Waitress scripts
     runs-on: windows-latest
+    timeout-minutes: 5
 
     steps:
       - name: Check out repository
