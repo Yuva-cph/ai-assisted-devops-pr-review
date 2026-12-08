@@ -55,7 +55,7 @@ try {
     & $quotedPath $($quotedArguments -join ' ')
 }
 finally {
-    `$writer.Dispose()
+    `$writer.Flush()
 }
 "@
     $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
