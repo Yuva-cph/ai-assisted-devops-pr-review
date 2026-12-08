@@ -35,44 +35,52 @@ function Invoke-ControlScript {
     else {
         $ScriptPathOverride
     }
-    $quotedPath = '"' + $scriptPath.Replace('"', '\"') + '"'
-    $commandArguments = @(
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        $quotedPath
-    )
-    $commandArguments += @($Arguments | ForEach-Object {
+    $quotedPath = "'" + $scriptPath.Replace("'", "''") + "'"
+    $quotedArguments = @($Arguments | ForEach-Object {
         if ($_ -match '^-[A-Za-z][A-Za-z0-9]*$') {
             $_
         }
         else {
-            '"' + $_.Replace('"', '\"') + '"'
+            "'" + $_.Replace("'", "''") + "'"
         }
     })
+    $outputFile = Join-Path $env:TEMP ('issue10-control-' + [guid]::NewGuid().ToString('N') + '.log')
+    $quotedOutputFile = "'" + $outputFile.Replace("'", "''") + "'"
+    $command = "`$ProgressPreference = 'SilentlyContinue'; & $quotedPath $($quotedArguments -join ' ') *> $quotedOutputFile; exit 0"
+    $encodedCommand = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
     $process = Start-Process `
         -FilePath 'powershell.exe' `
-        -ArgumentList $commandArguments `
+        -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encodedCommand) `
         -RedirectStandardOutput 'NUL' `
         -RedirectStandardError '\\.\NUL' `
         -PassThru
 
-    if (-not $process.WaitForExit(90000)) {
-        if (-not $process.HasExited) {
-            $process.Kill()
+    try {
+        if (-not $process.WaitForExit(90000)) {
+            if (-not $process.HasExited) {
+                $process.Kill()
+            }
+            $null = $process.WaitForExit(5000)
+            if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
+                $script:serverStarted = $true
+            }
+            $exitCode = 124
+            $output = "Control script exceeded the 90-second test limit."
         }
-        $null = $process.WaitForExit(5000)
-        if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
-            $script:serverStarted = $true
+        else {
+            $exitCode = $process.ExitCode
+            $output = if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
+                [System.IO.File]::ReadAllText($outputFile)
+            }
+            else {
+                ''
+            }
         }
-        $exitCode = 124
-        $output = "Control script exceeded the 90-second test limit."
     }
-    else {
-        $exitCode = $process.ExitCode
-        $output = ''
+    finally {
+        if (Test-Path -LiteralPath $outputFile -PathType Leaf) {
+            Remove-Item -LiteralPath $outputFile -Force
+        }
     }
     if ($Name -eq 'start.ps1' -and (Test-Path -LiteralPath $metadataFile -PathType Leaf)) {
         $script:serverStarted = $true
