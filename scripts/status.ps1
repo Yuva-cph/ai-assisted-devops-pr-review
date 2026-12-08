@@ -32,6 +32,4 @@ catch {
     $exitCode = 1
 }
 
-if ($exitCode -ne 0) {
-    exit $exitCode
-}
+exit $exitCode
