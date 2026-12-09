@@ -65,16 +65,20 @@ replace a process automatically. Verify the recorded PID is no longer this
 application before removing `logs/waitress-instance.json`.
 
 The app also responds to `/calculate` and `/average` through the web forms.
+Timestamped INFO request logs include the method, path, status, and duration;
+submitted form values are not logged. Unexpected server exceptions are logged
+with tracebacks. When started with `scripts/start.ps1`, stderr logs are captured
+in `logs/waitress-<timestamp>.stderr.log` rather than shown in the console.
 
-Automated request logging and a reusable deployment smoke-test command are
-tracked in [issue #11](https://github.com/Yuva-cph/ai-assisted-devops-pr-review/issues/11).
-Until those are available, use the health endpoint for verification:
+After starting the app, verify the running service over HTTP with:
 
 ```powershell
-(Invoke-RestMethod -Uri http://127.0.0.1:8000/healthz).status
+.\.venv\Scripts\python.exe .\scripts\smoke_check.py --base-url http://127.0.0.1:8000
 ```
 
-The expected response is `ok`.
+The smoke check validates `/healthz` and submits a harmless calculator request.
+Use `--base-url` to check a different deployment; diagnostics do not print
+submitted values or response bodies.
 
 ## Run tests
 

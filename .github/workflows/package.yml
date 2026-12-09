@@ -31,6 +31,7 @@ jobs:
             "scripts/start.ps1"
             "scripts/stop.ps1"
             "scripts/status.ps1"
+            "scripts/smoke_check.py"
           )
 
           for file in "${required_files[@]}"; do
