@@ -1,11 +1,53 @@
+import logging
 import math
+import time
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, g, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException, InternalServerError
 
 from app.calculator import average, calculate
 
 app = Flask(__name__)
+if app.logger.level == logging.NOTSET:
+    app.logger.setLevel(logging.INFO)
+
 OPERATIONS = {"add", "subtract", "multiply", "divide"}
+
+
+@app.before_request
+def start_request_timer():
+    g.request_started_at = time.perf_counter()
+
+
+@app.after_request
+def log_request(response):
+    started_at = getattr(g, "request_started_at", None)
+    duration_ms = (
+        (time.perf_counter() - started_at) * 1000 if started_at is not None else 0
+    )
+    app.logger.info(
+        "request method=%s path=%s status=%d duration_ms=%.2f",
+        request.method,
+        request.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
+
+
+@app.errorhandler(Exception)
+def log_unexpected_exception(error):
+    if isinstance(error, HTTPException) and error.code is not None and error.code < 500:
+        return error
+
+    app.logger.exception(
+        "Unhandled request exception method=%s path=%s",
+        request.method,
+        request.path,
+    )
+    if isinstance(error, HTTPException):
+        return error
+    return InternalServerError()
 
 
 def _parse_number(value):

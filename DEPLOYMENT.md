@@ -38,6 +38,20 @@ Use the status command to check the tracked process and health endpoint:
 .\scripts\status.ps1
 ```
 
+After starting the application, verify the running service over HTTP:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\smoke_check.py --base-url http://127.0.0.1:8000
+```
+
+The smoke check validates `/healthz` and submits a harmless calculator request.
+Pass a different `--base-url` to check another deployment. Failure diagnostics
+identify the failing check without printing submitted values or response bodies.
+The application emits timestamped request logs and unexpected-exception
+tracebacks to stderr without logging submitted values. When launched with
+`scripts/start.ps1`, stderr is captured in
+`logs/waitress-<timestamp>.stderr.log`, not shown in the console.
+
 Only one managed Waitress instance is supported per extracted directory.
 
 Open <http://127.0.0.1:8000/> in a browser when using the defaults. Stop only

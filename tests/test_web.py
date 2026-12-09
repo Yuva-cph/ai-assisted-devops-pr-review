@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from app.web import app
@@ -118,3 +120,91 @@ def test_calculate_route_rejects_invalid_number(client):
     )
 
     assert b"Enter valid finite numbers for both operands" in response.data
+
+
+def test_request_logging_includes_context_without_submitted_values(client, caplog):
+    first_value = "739187"
+    second_value = "284619"
+    query_secret = "query-secret"
+
+    with caplog.at_level(logging.INFO, logger=app.logger.name):
+        response = client.post(
+            f"/calculate?token={query_secret}",
+            data={"operation": "add", "a": first_value, "b": second_value},
+        )
+
+    assert response.status_code == 200
+    request_records = [
+        record
+        for record in caplog.records
+        if record.getMessage().startswith("request method=")
+    ]
+    assert len(request_records) == 1
+    message = request_records[0].getMessage()
+    assert request_records[0].levelname == "INFO"
+    assert request_records[0].created > 0
+    assert "method=POST" in message
+    assert "path=/calculate" in message
+    assert "status=200" in message
+    assert "duration_ms=" in message
+    assert query_secret not in caplog.text
+    assert first_value not in caplog.text
+    assert second_value not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("path", "data", "expected_message"),
+    [
+        (
+            "/calculate",
+            {"operation": "add", "a": "invalid", "b": "3"},
+            b"Enter valid finite numbers for both operands",
+        ),
+        (
+            "/calculate",
+            {"operation": "divide", "a": "10", "b": "0"},
+            b"Cannot divide by zero",
+        ),
+        (
+            "/calculate",
+            {"operation": "power", "a": "2", "b": "3"},
+            b"Unsupported operation",
+        ),
+        (
+            "/average",
+            {"numbers": ""},
+            b"Cannot calculate average of an empty list",
+        ),
+    ],
+)
+def test_invalid_input_is_not_logged_as_an_unexpected_exception(
+    client, caplog, path, data, expected_message
+):
+    with caplog.at_level(logging.ERROR, logger=app.logger.name):
+        response = client.post(path, data=data)
+
+    assert response.status_code == 200
+    assert expected_message in response.data
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+
+
+def test_unexpected_exception_is_logged_with_traceback(client, monkeypatch, caplog):
+    def raise_unexpected_error():
+        raise RuntimeError("test-only failure")
+
+    monkeypatch.setitem(app.view_functions, "healthz", raise_unexpected_error)
+
+    with caplog.at_level(logging.ERROR, logger=app.logger.name):
+        response = client.get("/healthz")
+
+    assert response.status_code == 500
+    error_records = [
+        record
+        for record in caplog.records
+        if record.getMessage().startswith("Unhandled request exception")
+    ]
+    assert len(error_records) == 1
+    assert error_records[0].exc_info is not None
+    assert error_records[0].exc_info[0] is RuntimeError
+    assert "method=GET path=/healthz" in error_records[0].getMessage()
+    assert "test-only failure" in caplog.text
